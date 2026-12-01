@@ -3573,6 +3573,7 @@ function resetVisibleStateForStationContextOnly(){
   try{ departChecked = new Set(); }catch(e){}
   try{ checkedIds = new Set(); }catch(e){}
   try{ roleCheckedState = {}; }catch(e){}
+  try{ currentRole = null; window.currentRole = null; }catch(e){}   // V45_70: 이전 관서에서 선택한 역할이 새 관서 기록에 섞이지 않도록
   try{ parentToSubs = {}; withdrawalSids = []; }catch(e){}
 
   // V45_54: 관서 전환 시 이전 관서에서 열어둔 체크박스/접이식 펼침 상태가 다른 관서에 보이지 않도록 화면 펼침상태만 닫음
@@ -5637,9 +5638,39 @@ function restoreChecklist(){
     var el=document.getElementById('fb-status');
     if(el) el.textContent=txt;
   }
+  // V45_70: 관서가 바뀌면 이전 관서의 재난현황 화면 상태(수정 권한·입력 폼·미저장 값·종료 확인창 등)를 모두 비움.
+  //         데이터(DB·세션·저장키)는 이미 관서별로 분리되어 있으므로, 화면에 남는 값만 정리한다.
+  var uiStationKey = null;
+  function resetStationScopedDisasterUI(newKey){
+    var prev = uiStationKey;
+    uiStationKey = newKey;
+    if(prev === null || prev === newKey) return;   // 첫 진입 또는 같은 관서 재선택은 그대로 둠
+    try{
+      var auth = document.getElementById('fb-disaster-edit-auth'); if(auth) auth.checked = false;
+      ['fb-disaster-edit','fb-end-modal'].forEach(function(id){
+        var el = document.getElementById(id); if(el) el.className = el.className.replace(/\s*show/g, '');
+      });
+      var ins = document.querySelectorAll('#fb-disaster-edit input, #fb-disaster-edit textarea, #fb-disaster-edit select');
+      for(var i = 0; i < ins.length; i++){
+        var t = ins[i];
+        if(t.type === 'checkbox' || t.type === 'radio') t.checked = false;
+        else if(t.tagName === 'SELECT') t.selectedIndex = 0;
+        else t.value = '';
+      }
+      var veh = document.getElementById('ds-veh'); if(veh) veh.innerHTML = '';
+      dsFormBase = {}; dsAgState = {}; dsVehState = {}; dsLocTouched = false;
+      window.lastStageLog = {};
+      FB.rows = []; FB.lastSnapshot = {}; FB.disasterStatus = {};
+      try{ renderDashboard({}); }catch(e1){}
+      try{ renderDisasterStatus(defaultDisasterStatus()); }catch(e2){}
+      try{ updateDisasterEndButtonAuth(); }catch(e3){}
+      try{ dsSyncStageButtons(); }catch(e4){}
+    }catch(e){ console.log('station UI reset error', e); }
+  }
   function initFirebase(){
     try{
       if(!stationFirebaseActivated){ FB.ready=false; FB.db=null; setStatus('관서 선택 전'); return; }
+      try{ resetStationScopedDisasterUI(getFirebaseStationKey()); }catch(eReset){}
       if(!window.firebase){ setStatus('Firebase SDK 로드 실패'); return; }
 
       var selected = getFirebaseConfigForStation();
