@@ -3619,6 +3619,8 @@ function resetVisibleStateForStationContextOnly(){
 function restoreStationScopedLocalState(){
   resetVisibleStateForStationContextOnly();
   try{ restoreSelectScreen(); }catch(e){}
+  // V45_71: 선택한 역할은 이 관서의 저장값에서만 복원 (다른 관서의 역할이 섞이지 않고, 돌아왔을 때 자기 관서 역할은 유지)
+  try{ var stSaved = loadState(); var roleSaved = (stSaved && stSaved.currentRole) ? stSaved.currentRole : null; currentRole = roleSaved; window.currentRole = roleSaved; }catch(e){}
   try{ mobilizeRegistrationSaved = (localStorage.getItem('guri_mobilize_registration_saved') === 'Y'); }catch(e){ mobilizeRegistrationSaved = false; }
   try{ updateSelectBtn(); }catch(e){}
   try{ updateMobilizeSaveButton(); }catch(e){}
@@ -5638,15 +5640,21 @@ function restoreChecklist(){
     var el=document.getElementById('fb-status');
     if(el) el.textContent=txt;
   }
-  // V45_70: 관서가 바뀌면 이전 관서의 재난현황 화면 상태(수정 권한·입력 폼·미저장 값·종료 확인창 등)를 모두 비움.
-  //         데이터(DB·세션·저장키)는 이미 관서별로 분리되어 있으므로, 화면에 남는 값만 정리한다.
+  // V45_71: 재난현황 화면 상태(수정 권한 체크 등)는 관서별로 따로 기억한다.
+  //   구리에서 체크한 '재난현황 수정'은 구리에서만 유지되고, 다른 관서 화면에는 나타나지 않는다.
+  //   (입력해 둔 현황 값은 원래대로 관서별 Firebase에 저장되어 있으므로 관서마다 자기 값만 표시)
   var uiStationKey = null;
+  var uiStationStore = {};   // { 관서키: { auth:true/false } }  ※ 이 기기·이번 접속 동안만 기억
   function resetStationScopedDisasterUI(newKey){
     var prev = uiStationKey;
     uiStationKey = newKey;
     if(prev === null || prev === newKey) return;   // 첫 진입 또는 같은 관서 재선택은 그대로 둠
     try{
-      var auth = document.getElementById('fb-disaster-edit-auth'); if(auth) auth.checked = false;
+      var auth = document.getElementById('fb-disaster-edit-auth');
+      // 1) 떠나는 관서의 상태를 그 관서 몫으로 보관
+      uiStationStore[prev] = { auth: !!(auth && auth.checked) };
+      // 2) 화면에서 이전 관서 값 제거 (수정창·미저장 입력값·종료 확인창·단계 상태)
+      if(auth) auth.checked = false;
       ['fb-disaster-edit','fb-end-modal'].forEach(function(id){
         var el = document.getElementById(id); if(el) el.className = el.className.replace(/\s*show/g, '');
       });
@@ -5663,9 +5671,12 @@ function restoreChecklist(){
       FB.rows = []; FB.lastSnapshot = {}; FB.disasterStatus = {};
       try{ renderDashboard({}); }catch(e1){}
       try{ renderDisasterStatus(defaultDisasterStatus()); }catch(e2){}
+      // 3) 들어가는 관서에서 이전에 체크해 둔 상태가 있으면 그 관서 몫만 복원
+      var saved = uiStationStore[newKey];
+      if(saved && saved.auth && auth) auth.checked = true;
       try{ updateDisasterEndButtonAuth(); }catch(e3){}
       try{ dsSyncStageButtons(); }catch(e4){}
-    }catch(e){ console.log('station UI reset error', e); }
+    }catch(e){ console.log('station UI state error', e); }
   }
   function initFirebase(){
     try{
