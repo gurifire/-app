@@ -1696,25 +1696,15 @@ button{
   }
 }
 
-/* V45_73: 모바일 - 실시간 현황 지원반 펼침 목록의 이중 스크롤 해제
-   - 지원반 박스와 그 안의 역할 목록이 각각 스크롤되어 손가락이 안쪽에 있으면 끝에서 갇히던 문제
-   - 모바일에서는 박스 높이 제한을 풀어 페이지 스크롤 하나로 끝까지 볼 수 있게 함 (출동단계 카드 V45_25와 같은 방식)
+/* V45_74: 모바일 - 실시간 현황 지원반 목록을 긴급구조통제단 목록과 같은 모양으로 맞춤
+   - 바깥 지원반 박스의 높이 제한만 해제 (이중 스크롤 방지)
+   - 각 역할 목록은 통제단처럼 박스 안에서 스크롤 (기존 V45_50 규칙 그대로 적용)
    - PC(769px 이상)·Firebase·관서별 데이터 로직은 변경 없음 */
 @media (max-width:768px), (orientation:landscape) and (max-height:520px){
   #fb-support-group{
     max-height:none !important;
     overflow:visible !important;
     overscroll-behavior:auto !important;
-  }
-
-  #fb-support-group .fb-role-detail[open]{
-    max-height:none !important;
-    overflow:visible !important;
-    overscroll-behavior:auto !important;
-  }
-
-  #fb-support-group .fb-role-detail[open] > summary{
-    position:static !important;
   }
 }
 </style>
